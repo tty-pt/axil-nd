@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="logo.png" alt="axil-nd logo" width="220" />
+  <img src="assets/logo.png" alt="axil-nd logo" width="220" />
 </p>
 
 # axil-nd
@@ -8,7 +8,7 @@
 [![BSD-2-Clause](https://img.shields.io/badge/License-BSD--2--Clause-blue)](#)
 [![MUCK](https://img.shields.io/badge/game-MUCK-4B8BBE)](#)
 
-> NeverDark MUCK engine as a dynamic [axil](https://github.com/tty-pt/axil) module — real-time multiplayer virtual world running in-process over WebSocket and Telnet.
+> NeverDark MUCK engine as a dynamic [axil](https://github.com/tty-pt/axil) module — real-time multiplayer virtual world running in-process over WebSocket and Telnet. Canonical header is `<ttypt/nd.h>`.
 
 ---
 
@@ -82,13 +82,22 @@ NeverDark uses clean, natural command verbs without legacy `@` prefixes:
 
 The game world is extended through independent, hot-reloadable [libxylem](https://github.com/tty-pt/libxylem) modules:
 - **Core Entities**: `nd-core` (object trees), `nd-attr` (statistics), `nd-class` (character classes), `nd-race` (species traits).
-- **Environment**: `nd-biome` (climates & weather), `nd-plant` (flora & growth), `nd-wts` (world temporal state & day/night).
+- **Environment**: `nd-biome` (climates & weather), `nd-plant` (flora & growth), `nd-stone` (minerals & geology), `nd-wts` (world temporal state & day/night).
 - **Gameplay**: `nd-fight` (tactical combat), `nd-spell` (magic incantations), `nd-shop` (in-game merchants), `nd-seat` (resting).
+
+Core wire, protocol & I/O headers under `include/nd/`:
+- **Binary Client Protocol (`<nd/bcp.h>`, `<nd/bcp-types.h>`, `<nd/bcp-meta.h>`)**: Packed 144-byte `nd_entity_packet_t` and `nd_room_desc_t` contracts with 64-byte `art` paths, plus binary map grid and macro-view packets.
+- **Standalone XY Protocol Contract Headers (`<nd/xy-types.h>`, `<nd/xy.h>`, `<nd/world-types.h>`, `<nd/world.h>`, `<nd/region-types.h>`, `<nd/regions.h>`)**: Six pure ISO-C protocol contract headers (including `_WIN32` `random()`/`strlcpy`/`strlcat` inline shims in `<nd/xy.h>`) enabling all 20 Layer-7 `nd-*` modules to build standalone across all 9 platforms.
+- **Session I/O (`<nd/law.h>`)**: O(1) in-RAM `player_ref -> fd` hash map, `fd_player()` fast path, and `nd_player_is_ws()` WebSocket transport detection.
 
 ---
 
-## 4. Build from Source
+## 4. Installation & Build
 
+### Prebuilt Packages
+Prebuilt packages across all 9 platforms — Linux (APT / Alpine / Arch / Fedora-RHEL), macOS (Homebrew), Windows (winget / Scoop / MSYS2), OpenBSD, plus static mobile sysroots for Android (`https://tty.pt/android/`) and iOS (`https://tty.pt/ios/` — `axil-nd.xcframework` + SwiftPM) — are distributed via [tty.pt packages](https://github.com/tty-pt/ci/blob/main/docs/install.md). Use **axil-nd** as the package name.
+
+### Build from Source
 ```bash
 # Build browser client assets
 npm install && npm run build
@@ -97,6 +106,8 @@ npm install && npm run build
 make
 sudo make install
 ```
+
+---
 
 ## License
 

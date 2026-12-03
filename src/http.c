@@ -23,7 +23,7 @@ static const char nd_motd_default[] =
 void
 nd_bare_motd(socket_t fd)
 {
-	char dir[ENV_VALUE_LEN], path[ENV_VALUE_LEN], buf[BUFSIZ];
+	char dir[ENV_VALUE_LEN], path[ENV_VALUE_LEN + 16], buf[BUFSIZ];
 	const char *text = nd_motd_default;
 	FILE *f = NULL;
 
@@ -69,13 +69,15 @@ static const char nd_fallback_page_html[] =
 	"  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n"
 	"  <title>NeverDark</title>\n"
 	"  <link rel=\"stylesheet\" href=\"/styles.css\">\n"
-	"  <script type=\"application/json\" id=\"bud-state\">"
+	"  <link rel=\"stylesheet\" href=\"/hyle.css\">\n"
+	"  <link rel=\"stylesheet\" href=\"/nd.css\">\n"
+	"  <script type=\"application/json\" id=\"bud-state\" data-state=\"1\">"
 	"{\"me\":0,\"gauges\":[],\"room\":{\"ref\":0,\"name\":\"\",\"desc\":\"\",\"exits\":0},"
 	"\"entities\":[]}"
 	"</script>\n"
 	"</head>\n"
-	"<body data-modules=\"nd\" data-capabilities=\"axil-ws axil-tty lamina bud webgl xylem\" class=\"bg-[#0a0a0c] text-neutral-200 min-h-screen m-0 p-0\">\n"
-	"<div id=\"bud-root\" data-capabilities=\"axil-ws axil-tty lamina bud webgl xylem\" class=\"flex flex-col w-full h-screen p-4 box-border gap-3\">"
+	"<body data-modules=\"site_chrome nd\" data-capabilities=\"axil-ws axil-tty lamina bud webgl xylem\" class=\"bg-[#0a0a0c] text-neutral-200 min-h-screen m-0 p-0\">\n"
+	"<div id=\"bud-root\" data-slot=\"1\" data-capabilities=\"axil-ws axil-tty lamina bud webgl xylem\" class=\"flex flex-col w-full h-screen p-4 box-border gap-3\">"
 	"<div class=\"flex flex-1 gap-4 min-h-0\">"
 	"<div id=\"viewport\" class=\"flex-1 h-full min-h-[400px]\">"
 	"<div id=\"term\" data-bud-terminal=\"1\" data-line-mode=\"true\" class=\"w-full h-full font-mono bg-[#0a0a0c] text-neutral-200 p-2 rounded border border-neutral-800 overflow-hidden\"></div>"
@@ -98,7 +100,9 @@ static const char nd_fallback_page_html[] =
 	"</div>"
 	"</div>"
 	"</div>\n"
-	"  <script type=\"module\" src=\"/bud-client.js\"></script>\n"
+	"  <script defer src=\"/hyle-cap.js\"></script>\n"
+	"  <script type=\"module\" src=\"/bud-cap.js\"></script>\n"
+	"  <script type=\"module\" src=\"/stele-client.js\"></script>\n"
 	"</body>\n"
 	"</html>\n";
 
@@ -134,7 +138,7 @@ handle_nd(socket_t fd, char *body)
 			axil_respond(fd, 403, "Forbidden\n");
 			return 1;
 		}
-		char dir[ENV_VALUE_LEN], path[ENV_VALUE_LEN];
+		char dir[ENV_VALUE_LEN], path[ENV_VALUE_LEN * 2 + 2];
 		if (!nd_asset_dir(ND_ASSET_HTDOCS, dir, sizeof(dir)))
 			snprintf(dir, sizeof(dir), "%s", AXIL_HTDOCS);
 		snprintf(path, sizeof(path), "%s/%s", dir, file);
@@ -159,9 +163,9 @@ handle_nd(socket_t fd, char *body)
 static void
 nd_serve_art(socket_t fd, const char *rel)
 {
-	char dir[ENV_VALUE_LEN], path[ENV_VALUE_LEN];
+	char dir[ENV_VALUE_LEN], path[ENV_VALUE_LEN * 2 + 2];
 	if (nd_asset_dir(ND_ASSET_ART, dir, sizeof(dir))) {
-		snprintf(path, sizeof(path), "%s/%s", dir, rel);
+		snprintf(path, sizeof(path), "%s/%.*s", dir, (int)ENV_VALUE_LEN, rel);
 		if (access(path, R_OK) == 0) {
 			axil_sendfile(fd, path);
 			return;

@@ -46,7 +46,7 @@ XY_IMPL(int, nd_asset_dir, unsigned, kind, char *, out, size_t, cap)
 	return 0;
 }
 
-#define ND_TABLE_MAX_FIELDS 16
+#define ND_TABLE_MAX_FIELDS 32
 
 static int
 nd_table_open(const char *module, const char *table, FILE **out)

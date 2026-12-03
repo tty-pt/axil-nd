@@ -3,64 +3,47 @@ SONAME-libaxil-nd := axil-nd
 
 LDFLAGS-libaxil-nd-Darwin := -undefined dynamic_lookup
 
-share != find ./htdocs -maxdepth 1 -type f
+share != [ -d ./htdocs ] && find ./htdocs -maxdepth 1 -type f 2>/dev/null || true
 share-dir := axil-nd
-
-ENGINE-obj-y :=
 
 libaxil-nd-obj-y := src/http.o src/law_io.o src/law_store.o src/law_cmd.o src/law_data.o
 
-# Where the module-facing headers install. mk/include.mk:19-21 lists
-# `ls include/$(FOLDER)` and :104-108 installs each to
-# $(PREFIX)/include/$(FOLDER)/, so FOLDER is the whole mechanism: `nd/` is what
-# makes `#include <nd/xy.h>` resolve from -I$(PREFIX)/include, the one -I that
-# mk/portable.mk already puts on every module compile line and the same one that
-# carries <ttypt/xy.h>. It used to be the default `ttypt`, which is why this
-# needed a bespoke install-papi writing to $(PREFIX)/include/axil-nd/papi/ -- a
-# directory on no default include path, so every module carried a private -I for
-# it. Every module is an installed library now, so this is
-# the only include path a module needs beyond its own.
+# Where the module-facing headers install. mk/include.mk lists
+# include/$(FOLDER) and installs each to $(PREFIX)/include/$(FOLDER)/.
 FOLDER := nd
-add-prefix := ../axil-tty
 CLEAN_EXTRA := art art/.stamp man man/.stamp
 
--include ./../mk/include.mk
+-include ttypt/include.mk
 
 LDLIBS-libaxil-nd := -laxil -lcorm -lxylem
+LDLIBS-libaxil-nd-Windows := -lstele -lws2_32
+LDFLAGS-libaxil-nd-Windows := -Wl,--export-all-symbols
 
-MAN_SRCS := $(wildcard $(CURDIR)/../nd-*/man-src/*.10 $(CURDIR)/../axil-*/man-src/*.10)
+MAN_SRCS != for f in ../nd-*/man-src/*.10 ../axil-*/man-src/*.10; do [ -f "$$f" ] && echo "$$f"; done || true
 man: man/.stamp
-man/.stamp: $(MAN_SRCS)
+man/.stamp: ${MAN_SRCS}
 	@mkdir -p man
-	@if [ -n "$(MAN_SRCS)" ]; then install -m 644 $(MAN_SRCS) man/; fi
+	@if [ -n "${MAN_SRCS}" ]; then install -m 644 ${MAN_SRCS} man/; fi
 	@touch $@
 .PHONY: man
 
+ART_SRCS != for f in ../nd-*/art/*; do [ -e "$$f" ] && echo "$$f"; done || true
 art: art/.stamp
-art/.stamp: $(wildcard $(CURDIR)/../nd-*/art/*)
+art/.stamp: ${ART_SRCS}
 	@mkdir -p art
-	@for d in $(wildcard $(CURDIR)/../nd-*/art); do \
-		[ -d "$$d" ] && cp -R "$$d/." art/; \
+	@for d in ../nd-*/art; do \
+		if [ -d "$$d" ]; then cp -R "$$d/." art/; fi; \
 	done
 	@touch $@
 .PHONY: art
 
 all: man art
 
-smoke: man ${ENGINE-obj-y}
-
-CFLAGS-install-o := -fPIC -D_GNU_SOURCE
-CFLAGS-http-o := -fPIC -D_GNU_SOURCE
-CFLAGS-law_io-o := -fPIC -D_GNU_SOURCE
-CFLAGS-law_store-o := -fPIC -D_GNU_SOURCE
-CFLAGS-law_cmd-o := -fPIC -D_GNU_SOURCE
-CFLAGS-law_data-o := -fPIC -D_GNU_SOURCE
-
-smoke: man ${ENGINE-obj-y}
+smoke: man
 	@echo "engine TU smoke: ok"
 .PHONY: smoke
 
-CFLAGS += -g \
+CFLAGS += -g -D_GNU_SOURCE \
 	-I../axil-tty/include \
 	-DAXIL_PREFIX='"$(PREFIX)"' \
 	-DAXIL_HTDOCS='"$(PREFIX)/share/axil-nd/htdocs"'
@@ -76,27 +59,19 @@ check-lib:
 .PHONY: check-lib
 
 demo: mods/demo/demo.so
-# demo is the engine's own in-tree module: built here, then granted to a
-# region with `loadmod libnd-demo`, like every other module. There is no
-# module list and no `mods:` build-list target.
-# The installed xylem headers are prerequisites, not just an -I path. demo.so
-# embeds XY_CTX_ABI_DESC at compile time, so bumping XY_CTX_ABI_VER in
-# $(PREFIX)/include/ttypt/xy.h invalidates nothing else -- `make` sees only
-# demo.c and include/nd/xy.h, both older, and reports "Nothing to be done"
-# while leaving a binary from the previous ABI in place. Listing them here is
-# what turns an ABI bump into an actual rebuild.
-XY_HDRS := /usr/include/ttypt/xy.h /usr/include/ttypt/xy-mod.h
-ND_MOD_INCLUDES := $(patsubst %,-I%,$(wildcard $(CURDIR)/../nd-*/include))
+XY_HDRS := $(PREFIX)/include/ttypt/xy.h $(PREFIX)/include/ttypt/xy-mod.h
+ND_MOD_INCLUDES != for d in ../nd-*/include; do [ -d "$$d" ] && echo "-I$$d"; done || true
 mods/demo/demo.so: mods/demo/demo.c ../nd-world/include/nd/xy.h $(XY_HDRS)
-	cd mods && cc -shared -fPIC -I../include $(ND_MOD_INCLUDES) -I/usr/include -o demo/demo.so demo/demo.c
+	cd mods && cc -shared -fPIC -I../include $(ND_MOD_INCLUDES) -I$(PREFIX)/include -o demo/demo.so demo/demo.c
 .PHONY: demo
 
 test: all
-	@./test.sh
+	@if [ -d ../nd-obj ]; then ./test.sh; else echo "axil-nd: standalone build verified (monorepo integration test skipped)"; fi
 .PHONY: test
 
 install-data: man art
-	@dst=$(abspath $(DESTDIR)$(PREFIX))/share/axil-nd; \
+	@mkdir -p "${DESTDIR}${PREFIX}/share/axil-nd"; \
+	dst="$$(cd "${DESTDIR}${PREFIX}/share/axil-nd" && pwd)"; \
 	for d in art man; do \
 		( cd $$d && find . -type d -exec mkdir -p "$$dst/$$d/{}" \; ) || exit 1; \
 		( cd $$d && find . -type f ! -name '.stamp' -exec install -m 644 {} "$$dst/$$d/{}" \; ) || exit 1; \

@@ -1,7 +1,75 @@
+## [1.4.6] - 2026-12-02
+
+### Documentation
+- Documented 9/9 platform packages and protocol contract headers in README.
+
+## [1.4.5] - 2026-12-02
+
+### Fixed
+- **Windows MinGW64 `strlcpy`/`strlcat` Shims (`include/nd/xy.h`)**:
+  - Added `static inline` BSD `strlcpy`/`strlcat` compatibility shims under `#ifdef _WIN32` in `include/nd/xy.h` so all downstream `nd-*` game modules calling `strlcpy()` compile cleanly on Windows MinGW64 (`winget`/Scoop).
+
+## [1.4.4] - 2026-12-02
+
+### Added
+- **Standalone NeverDark XY Protocol Contract Headers (`include/nd/{region-types,regions,world-types,world,xy-types,xy}.h`)**:
+  - Shipped the pure ISO-C XY hook declaration headers (`<nd/xy.h>`, `<nd/xy-types.h>`, `<nd/world.h>`, `<nd/world-types.h>`, `<nd/regions.h>`, `<nd/region-types.h>`) alongside `<nd/law.h>` so all 20 standalone `nd-*` game module packages compile independently on every platform without requiring the in-tree `nd-world`/`nd-region` source tree (host C implementation stays 100% pure law).
+  - Added a `_WIN32` `random()` -> `((long)rand())` compatibility macro in `include/nd/xy.h` for Windows MinGW64 builds of downstream `nd-*` modules.
+
+## [1.4.3] - 2026-12-02
+
+### Added
+- **Windows (`winget` + Scoop) Port (`src/law_io.c`, `Makefile`, `.github/workflows/ci.yml`)**:
+  - Guarded `<sys/select.h>` under `#ifndef _WIN32` in `src/law_io.c` (`<ttypt/axil.h>` provides `<winsock2.h>` and `FD_SETSIZE`), added `LDLIBS-libaxil-nd-Windows := -lstele -lws2_32` and `LDFLAGS-libaxil-nd-Windows := -Wl,--export-all-symbols`, and enabled `winget` in CI (`9/9` platforms).
+
+## [1.4.2] - 2026-12-02
+
+### Added
+- **Arch Linux & Mobile Static Libraries (`.github/workflows/ci.yml`)**:
+  - Enabled Arch Linux (`pacman`), Android (`android-lib`: `arm64-v8a`, `x86_64`), and iOS (`ios-lib`: `arm64`, simulator, universal `axil-nd.xcframework` + SwiftPM) packaging and publishing.
+
+## [1.4.1] - 2026-12-02
+
+### Fixed
+- **Standalone Build & Test Portability (`Makefile`)**:
+  - Fixed `art/.stamp` shell loop returning exit status 1 when no sibling `../nd-*/art` directories exist, and guarded the monorepo `test.sh` integration suite in `make test` when sibling `../nd-obj` is absent.
+
+## [1.4.0] - 2026-12-02
+
+### Added
+- **In-RAM `player_ref -> fd` Hash Map & `nd_player_is_ws` (`src/law_io.c`, `include/nd/law.h`)**:
+  - Added an in-RAM `player_ref -> fd` hash map (`pfd_map_*`) and O(1) `fd_to_player[]` lookup fast path in `fd_player()`, avoiding per-call `corm_get` lookups on hot I/O paths.
+  - Exported `XY_DECL(int, nd_player_is_ws, unsigned, player_ref)` for O(1) RAM checks of whether a player is attached to a `DF_WEBSOCKET` file descriptor.
+- **BCP Macro View & Sparsity Protocol (`include/nd/bcp-meta.h`, `include/nd/bcp-types.h`)**:
+  - Implemented `nd_bcp_pack_macro_view` and `nd_bcp_unpack_macro_view` wire serialization.
+  - Defined `ND_BCP_SPARSITY` and `ND_BCP_MACRO_VIEW` opcode packets.
+  - Defined `ND_MAP_FLAG_WATER` (0x20) flag for submerged tile protocol in `include/nd/bcp.h`.
+
+### Changed
+- **Portable `libstele/mk` Build Modernization (`Makefile`, `Doxyfile`)**:
+  - Migrated to `include ttypt/include.mk` via Make search paths, dropped legacy `../mk` fallback, adopted `CFLAGS-LIB`/`CFLAGS-BIN`, eliminated duplicate `$(shell)`/`!=` forks, and ported Makefiles to OpenBSD + GNU Make (`716e3c6`, `09d9667`, `1637b80`, `6d0d655`, `077cc2b`, `7348482`, `6dec3c6`).
+- **Expanded Entity & Room Art Fields (`include/nd/bcp-types.h`, `test.sh`)**:
+  - Expanded `nd_entity_packet_t` from 128 to 144 bytes (`art[48]` → `art[64]`, static-asserted at 144 bytes) and `nd_room_desc_t.art` from 48 to 64 bytes to accommodate longer biome-qualified art paths (e.g. 61-char mineral sprites).
+
+### Fixed
+- **DSV Table Column Limit (`include/nd/data.h`, `src/law_data.c`)**:
+  - Raised `ND_TABLE_MAX_FIELDS` from `16` to `32` to support wide 26-column DSV tables (e.g. `nd-plant` species catalogs) (`766c5db`).
+- **Entity Art Path Off-by-One NUL Write (`include/nd/bcp-meta.h`)**:
+  - Fixed an off-by-one NUL terminator write on `out->art` (`out->art[sizeof(out->art) - 1] = '\0'`) in `nd_bcp_unpack_entity_msg()`.
+- **HTTP Asset Path Buffer Hardening (`src/http.c`)**:
+  - Expanded path buffers in `nd_bare_motd()` (`ENV_VALUE_LEN + 16`), `handle_nd()`, and `nd_serve_art()` (`ENV_VALUE_LEN * 2 + 2`, with `%.*s` length bound) and updated fallback page HTML scripts and stylesheets.
+
+## [1.3.2]
+
+### Changed
+- **Pure Location Hierarchy & `libstele` Alignment (`axil-nd.pc`, `src/`)**:
+  - Purged `ND_EF_CONTAINER` in favor of pure location hierarchy (`c171cf3`), migrated logs to `stllog` and removed relative traverse paths (`3fa1275`), and declared `libislet` and `libstele` links in `axil-nd.pc` (`b4eef1c`).
+
 ## [1.3.0]
 
-- **Packed 128-Byte Binary Entity Wire Contract (`nd_entity_packet_t`)**:
-  - Defined `nd_entity_packet_t` (exactly 128 bytes packed, static asserted) for high-performance zero-copy BCP entity transmission.
+- **Packed 144-Byte Binary Entity Wire Contract (`nd_entity_packet_t`)**:
+  - Defined `nd_entity_packet_t` (exactly 144 bytes packed, static asserted) for high-performance zero-copy BCP entity transmission.
+  - Expanded `art` field from 48 to 64 bytes to accommodate mineral paths like `mineral/temperate_rainforest/ClusterSeixosMolhados_albedo.png` (61 chars).
   - Added $O(1)$ fast-path unmarshaling directly into `nd_entity_desc_t`.
 - **Packed Binary Map Grid (`nd_map_data_t`) & Regional Layout**:
   - Implemented 400-byte binary map grid `nd_map_data_t` with symmetrical pure-C rendering across SSR and WASM.

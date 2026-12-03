@@ -91,10 +91,10 @@ system (`poem`, `chords`, `sem`, `sb`, `tty-nd`, `commands`, `ndc-cgi`).
 
 ### 2.1 The build never rebuilt the engine TUs (repo bug, now fixed)
 
-`Makefile` had `-include ./../mk/include.mk` **above** `libaxil-nd-obj-y :=
-${ENGINE-obj-y}`. `mk/include.mk:67` writes the library rule as
+`Makefile` historically had `-include ./../mk/include.mk` (now resolved via `../libstele/mk/include.mk`) **above** `libaxil-nd-obj-y :=
+${ENGINE-obj-y}`. `libstele/mk/include.mk` writes the library rule as
 `$(libtarget): lib ${LIB:%=src/%.o} ${LIB-obj-y}`, and make expands a
-*prerequisite list when the rule is read* — at the `-include` — while `${LIB-obj-y}`
+*prerequisite list when the rule is read* — at the `include` — while `${LIB-obj-y}`
 was still empty. Recipes expand when they *run*, which is why the engine objects
 reached the link line but not the prerequisite list.
 
@@ -185,7 +185,7 @@ two justifications. One does not survive scrutiny, one does — and it is now
   83,840 = exactly 20 × 4192; 20 plain prototypes = `.data` 0.
 
   **Decision: keep the wrappers.** Secondary reasons that also survive: the
-  engine TUs stay free of `<ttypt/xy.h>` (which drags in `xy-pp.h`, `qsys.h`),
+  engine TUs stay free of `<ttypt/xy.h>` (which drags in `xy-pp.h`, `stele.h`),
   there is one definition site, and no `static inline on_add` is stamped into
   every engine TU.
 
@@ -1238,7 +1238,7 @@ Module gaps:
   headers itself, the way every other house library does: `ND_INC` was its only
   job, and inlining that idiom dropped the dependency. Its `Makefile` is now the
   ordinary flat shape (`all := libnd-core`, `LDLIBS := -lxylem`, then
-  `-include ../mk/include.mk`) — zero conditionals,
+  `include ../libstele/mk/include.mk`, formerly `-include ../mk/include.mk`) — zero conditionals,
   like `axil-tty`, `axil-auth` and `axil-hyle`.
 
   It installs `lib/libnd-core.so` and nothing else — no `SONAME`, so no

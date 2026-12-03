@@ -1,2 +1,2 @@
 PROJECT_NAME           = "axil-nd"
-@INCLUDE = ../mk/Doxyfile
+@INCLUDE = ../libstele/mk/Doxyfile
